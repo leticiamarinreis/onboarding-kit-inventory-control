@@ -1,17 +1,17 @@
-# Controle de Estoque — Kits de Onboarding 📦🎒
+# Inventory Control — Onboarding Kits 📦🎒
 
-Aplicação web para controle de estoque de **kits de onboarding**, com quantidades **total, disponível, reservada e bloqueada**, desenvolvida com ASP.NET Core MVC e SQLite, com tela de login.
+Web application for managing the inventory of **onboarding kits**, tracking **total, available, reserved and blocked** quantities. Built with ASP.NET Core MVC and SQLite, with a login screen.
 
-## Tecnologias
+## Technologies
 
-- C# + .NET 8: tipagem forte ajuda a manter as regras de estoque corretas
-- ASP.NET Core MVC + Razor + Bootstrap (sem JavaScript): separa regra, acesso a dados e tela; telas renderizadas no servidor
-- SQLite: roda sem instalar nada, o banco é criado sozinho
-- ADO.NET puro + padrão DAO: poucas consultas, legíveis em SQL, com controle explícito da transação
-- Autenticação por cookie
-- xUnit: testes de regra (Model) e de integração (SQLite real)
+- C# + .NET 8: strong typing helps keep the inventory rules correct
+- ASP.NET Core MVC + Razor + Bootstrap (no JavaScript): separates business rules, data access and UI; pages are rendered on the server
+- SQLite: runs with nothing to install, and the database is created automatically
+- Plain ADO.NET + DAO pattern: few queries, readable in SQL, with explicit transaction control
+- Cookie authentication
+- xUnit: business rule tests (Model) and integration tests (real SQLite)
 
-## Estrutura do Projeto
+## Project Structure
 
 ```
 ControleEstoque/
@@ -62,192 +62,187 @@ ControleEstoque/
 └── README.md
 ```
 
-O `App_Data/estoque.db` é criado sozinho na primeira execução.
+`App_Data/estoque.db` is created automatically on the first run.
 
-A **regra de negócio fica toda no Model `Estoque`**, que não conhece banco nem tela. O **DAO** cuida do SQL e das transações e não repete regra: chama o Model. Os **Controllers** só recebem o pedido e chamam o DAO. Assim as camadas ficam com responsabilidades bem definidas e fáceis de testar isoladamente.
+**All business rules live in the `Estoque` (Inventory) Model**, which knows nothing about the database or the UI. The **DAO** handles SQL and transactions and does not duplicate rules: it calls the Model. The **Controllers** only receive the request and call the DAO. This keeps each layer's responsibilities clearly defined and easy to test in isolation.
 
-Fluxo de uma operação (exemplo: Reservar):
+Flow of an operation (example: Reserve):
 
 ```
-Controller → EstoqueDAO.Reservar → (transação) lê o Estoque → Estoque.Reservar(qtd) valida e altera → grava → Commit
+Controller → EstoqueDAO.Reservar → (transaction) reads Estoque → Estoque.Reservar(qty) validates and updates → saves → Commit
 ```
 
-A configuração da aplicação (usuário e senha padrão do login) fica em `appsettings.json`.
+Application settings (default login username and password) are in `appsettings.json`.
 
-Os testes seguem organização por responsabilidade na pasta `tests/`: regras do Model, sem banco, e integração com SQLite real (transação, *rollback* e concorrência). A execução é padronizada por `dotnet test`.
+Tests in the `tests/` folder are organized by responsibility: Model rules, with no database, and integration with real SQLite (transactions, *rollback* and concurrency). They all run with `dotnet test`.
 
-## Funcionalidades
+## Features
 
-| Funcionalidade | Onde fazer | Regra |
+UI labels are shown in Portuguese, as they appear in the application.
+
+| Feature | Where | Rule |
 |---|---|---|
-| Login | Tela de login | Toda tela exige login, exceto a de login e a de erro |
-| Entrada | Principal → Entrada | Soma ao total |
-| Saída | Principal → Saída | Só até o disponível |
-| Reservar | Principal → Reservar | Só até o disponível; exige solicitação/pedido; gera `RES-0001` |
-| Bloquear | Principal → Bloquear | Só até o disponível; exige motivo; gera `BLQ-0001` |
-| Liberar | Principal ou Reservas e bloqueios | Devolve ao disponível; não libera duas vezes |
-| Cadastrar kit | Kits → Novo kit | Só o funcional; leva 1 unidade do disponível (recusa se não houver) |
-| Consultar | Principal (saldos) e Reservas e bloqueios | Busca pela identificação (ex.: `RES-0001`) |
+| Login | Login screen | Every page requires login, except the login and error pages |
+| Stock in | Principal → Entrada | Adds to the total |
+| Stock out | Principal → Saída | Only up to the available quantity |
+| Reserve | Principal → Reservar | Only up to the available quantity; requires a request/order; generates `RES-0001` |
+| Block | Principal → Bloquear | Only up to the available quantity; requires a reason; generates `BLQ-0001` |
+| Release | Principal or Reservas e bloqueios | Returns the quantity to available; cannot be released twice |
+| Register kit | Kits → Novo kit | Employee ID only; takes 1 unit from available (rejected if none) |
+| Look up | Principal (balances) and Reservas e bloqueios | Search by identifier (e.g., `RES-0001`) |
 
-O estoque pode ter várias reservas e bloqueios ao mesmo tempo, de solicitações diferentes. As operações da tela principal (Entrada, Saída, Reservar, Bloquear e Liberar) acontecem nela; a aba **Kits** só cadastra kits.
+The inventory can hold multiple reservations and blocks at the same time, from different requests. The main screen operations (Stock in, Stock out, Reserve, Block and Release) all happen on that screen; the **Kits** tab is only for registering kits.
 
-## Campos
+## Fields
 
-Cadastro de kit (Kits → Novo kit):
+Kit registration (Kits → Novo kit):
 
-| Campo | Tipo | Obrigatório | Regras |
+| Field | Type | Required | Rules |
 |---|---|---|---|
-| funcional | string | ✅ | Exatamente 7 números; único (um kit por colaborador) |
+| funcional (employee ID) | string | ✅ | Exactly 7 digits; unique (one kit per employee) |
 
-O `IdKit` é gerado pelo sistema.
+`IdKit` is generated by the system.
 
-Entrada e Saída:
+Stock in and Stock out:
 
-| Campo | Tipo | Obrigatório | Regras |
+| Field | Type | Required | Rules |
 |---|---|---|---|
-| quantidade | int | ✅ | Inteiro positivo; na saída, não pode passar do disponível |
+| quantidade (quantity) | int | ✅ | Positive integer; for stock out, cannot exceed available |
 
-Reservar e Bloquear:
+Reserve and Block:
 
-| Campo | Tipo | Obrigatório | Regras |
+| Field | Type | Required | Rules |
 |---|---|---|---|
-| quantidade | int | ✅ | Inteiro positivo, até o disponível |
-| solicitação/pedido (reserva) ou motivo (bloqueio) | string | ✅ | Texto livre, até 100 caracteres |
+| quantidade (quantity) | int | ✅ | Positive integer, up to the available quantity |
+| request/order (reservation) or reason (block) | string | ✅ | Free text, up to 100 characters |
 
-Resultado: a identificação gerada (`RES-0001` ou `BLQ-0001`), usada depois para liberar. A liberação é sempre por inteiro.
+Result: the generated identifier (`RES-0001` or `BLQ-0001`), used later to release it. Releases are always for the full amount.
 
-Cálculo do saldo: `Disponível = Total - Reservada - Bloqueada`.
+Balance calculation: `Available = Total - Reserved - Blocked`.
 
-## Configuração Local
+## Local Setup
 
-**1. Instalar o requisito**
+**1. Install the requirement**
 
-.NET 8 SDK (ou mais novo).
+.NET 8 SDK (or newer).
 
-**2. Executar a aplicação**
+**2. Run the application**
 
 ```bash
 dotnet run --project src/ControleEstoque
 ```
 
-**3. Acessar**
+**3. Open it**
 
-Abra http://localhost:5192 e entre com **admin** / **admin123** (definidos em `appsettings.json`).
+Go to http://localhost:5192 and sign in with **admin** / **admin123** (defined in `appsettings.json`).
 
-**4. Executar os testes**
+**4. Run the tests**
 
 ```bash
 dotnet test
 ```
 
-**5. Zerar os dados**
+**5. Reset the data**
 
-Pare o programa e apague a pasta `src/ControleEstoque/App_Data`.
+Stop the application and delete the `src/ControleEstoque/App_Data` folder.
 
-**Fluxo para experimentar:** registre uma **Entrada** → cadastre um kit em **Kits → Novo kit** e veja o disponível cair em 1 → tente retirar, reservar ou bloquear mais que o disponível (a tela mostra o erro e nada muda) → reserve e bloqueie em solicitações diferentes → libere pela lista **Reservas e bloqueios**.
+**Suggested walkthrough:** record a **Stock in** → register a kit under **Kits → Novo kit** and watch available drop by 1 → try to take out, reserve or block more than is available (the screen shows the error and nothing changes) → reserve and block under different requests → release them from the **Reservas e bloqueios** list.
 
-## Testes
+## Tests
 
-- **Regras (Model):** rápidas, sem banco. Cada regra do enunciado tem pelo menos um teste que falha se ela for quebrada.
-- **Integração (SQLite real):**
-  - Se o `INSERT` do kit falha (forçado por um *trigger*), a unidade descontada volta.
-  - 20 threads disputando 5 unidades: só 5 cadastros de kit passam.
-  - 30 threads reservando 1 unidade de um estoque de 10: exatamente 10 passam e 20 são recusadas.
-- Para validar os testes, quebrei cada regra de propósito e eles falharam.
+- **Rules (Model):** fast, no database. Every rule in the specification has at least one test that fails if the rule is broken.
+- **Integration (real SQLite):**
+  - If the kit `INSERT` fails (forced by a *trigger*), the deducted unit is restored.
+  - 20 threads competing for 5 units: only 5 kit registrations succeed.
+  - 30 threads each reserving 1 unit from a stock of 10: exactly 10 succeed and 20 are rejected.
+- To validate the tests, I deliberately broke each rule and confirmed the tests failed.
 
-## Premissas por funcionalidade
+## Assumptions by Feature
 
-- Há **um único estoque de kits** (geral); a quantidade é colocada pelo usuário na tela principal.
-- O kit pertence a **um colaborador** (funcional de 7 números, único) e não tem nome, descrição nem quantidade.
-- **Cadastrar um kit desconta 1 unidade** do total e do disponível; unidades reservadas ou bloqueadas não servem para isso.
-- **Saída** retira do total; **entrada** soma ao total.
-- Reservas e bloqueios **não expiram** e são liberados **por inteiro**.
-- "Solicitação/pedido" e "motivo" são **texto livre** obrigatório; não existe cadastro de solicitações.
-- Há **um único perfil de usuário**: quem entra pode fazer tudo. O usuário padrão é criado na primeira execução.
+- There is **a single kit inventory** (general); the quantity is entered by the user on the main screen.
+- A kit belongs to **one employee** (7-digit employee ID, unique) and has no name, description or quantity.
+- **Registering a kit deducts 1 unit** from both total and available; reserved or blocked units cannot be used for this.
+- **Stock out** subtracts from the total; **stock in** adds to the total.
+- Reservations and blocks **do not expire** and are released **in full**.
+- "Request/order" and "reason" are required **free text**; there is no request registry.
+- There is **a single user profile**: whoever signs in can do everything. The default user is created on the first run.
 
-## Decisões do Candidato
+## Candidate's Decisions
 
-### 1. Por que a regra fica no Model e não no DAO
+### 1. Why the rules live in the Model and not in the DAO
 
-Decidi concentrar todas as regras de quantidade na classe `Estoque`, sem nenhuma dependência de banco. Assim as regras são testadas rapidamente, sem infraestrutura, e o DAO só se preocupa com SQL e transação. A regra existe em um lugar só.
+I chose to concentrate all quantity rules in the `Estoque` class, with no database dependency. This way the rules can be tested quickly, with no infrastructure, and the DAO only deals with SQL and transactions. Each rule exists in one place only.
 
-### 2. Padrões aplicados
+### 2. Patterns applied
 
-Utilizei o padrão **DAO** com ADO.NET puro para abstrair o acesso ao banco, sem ORM e sem camadas extras. O case pede simplicidade, e as consultas são poucas e legíveis. Os Controllers só delegam.
+I used the **DAO** pattern with plain ADO.NET to abstract database access, with no ORM and no extra layers. The case calls for simplicity, and the queries are few and readable. The Controllers only delegate.
 
-### 3. Como a consistência e a concorrência foram tratadas
+### 3. How consistency and concurrency were handled
 
-- **Disponível é calculado, não gravado.** Guardamos `Total`, `Reservada` e `Bloqueada`, então os quatro números nunca ficam fora de sincronia.
-- **Validar antes de alterar.** Uma operação inválida lança `EstoqueException` e o objeto continua como estava.
-- **Toda escrita roda em transação `BEGIN IMMEDIATE`.** O SQLite deixa só uma escrita por vez; a segunda lê o saldo já atualizado e é recusada se não houver disponível.
-- **O banco também se protege** com `CHECK` (quantidades ≥ 0, `Reservada + Bloqueada <= Total`, funcional com 7 dígitos) e `UNIQUE` no funcional. É a última linha de defesa.
-- **Reserva e bloqueio ficam na mesma tabela (`Retencao`)**, separados por `Tipo`. Cada um tem identificação própria; liberar usa esse `Id` e marca o registro como liberado, o que impede liberar duas vezes.
-- **Cadastrar kit e descontar do estoque acontecem na mesma transação:** se o `INSERT` falha, a unidade volta.
+- **Available is calculated, not stored.** We store `Total`, `Reservada` (Reserved) and `Bloqueada` (Blocked), so the four numbers can never get out of sync.
+- **Validate before changing.** An invalid operation throws `EstoqueException` and the object stays as it was.
+- **Every write runs in a `BEGIN IMMEDIATE` transaction.** SQLite allows only one write at a time; the second one reads the already-updated balance and is rejected if nothing is available.
+- **The database protects itself too**, with `CHECK` constraints (quantities ≥ 0, `Reservada + Bloqueada <= Total`, 7-digit employee ID) and `UNIQUE` on the employee ID. This is the last line of defense.
+- **Reservations and blocks share the same table (`Retencao`)**, distinguished by `Tipo` (Type). Each one has its own identifier; releasing uses that `Id` and marks the record as released, which prevents releasing it twice.
+- **Registering a kit and deducting from inventory happen in the same transaction:** if the `INSERT` fails, the unit is restored.
 
-## Destaques da implementação
+## Implementation Highlights
 
-- **Cadastro de kit ligado ao estoque:** o kit só informa o funcional e consome 1 unidade do disponível, de forma atômica e segura contra concorrência.
-- **Identificação de reservas e bloqueios** (`RES-0001`/`BLQ-0001`), com busca na tela.
-- **Defesa em três camadas** contra estado inválido: Model, transação e `CHECK`/`UNIQUE` no banco.
-- **Funcional validado em três lugares:** tela, Model/DAO e banco.
-- **Login por cookie.**
-- **Erros de regra viram mensagem na tela;** erros inesperados desfazem a transação e mostram uma página de erro.
+- **Kit registration tied to inventory:** a kit only takes the employee ID and consumes 1 unit from available, atomically and safely under concurrency.
+- **Identifiers for reservations and blocks** (`RES-0001`/`BLQ-0001`), searchable on screen.
+- **Three layers of defense** against invalid state: Model, transaction and `CHECK`/`UNIQUE` in the database.
+- **Employee ID validated in three places:** UI, Model/DAO and database.
+- **Cookie-based login.**
+- **Rule violations become on-screen messages;** unexpected errors roll back the transaction and show an error page.
 
-## Limitações conhecidas
+## Known Limitations
 
-- Sem histórico de movimentações.
-- Login simples (sem cadastro de usuários, perfis ou troca de senha).
-- Sem liberação parcial, expiração de reservas, edição/exclusão de kits ou paginação.
-- SQLite aceita uma escrita por vez.
-- Os testes de concorrência provam o SQLite local; não substituem teste de carga em outro banco.
+- No movement history.
+- Simple login (no user registration, roles or password change).
+- No partial release, reservation expiration, kit editing/deletion or pagination.
+- SQLite accepts only one write at a time.
+- The concurrency tests prove behavior on local SQLite; they do not replace load testing on another database.
 
-## O que eu faria diferente em produção
+## What I Would Do Differently in Production
 
- - **Banco no Amazon RDS** (PostgreSQL ou SQL Server) no lugar do SQLite, para ter mais governança: backups automáticos, criptografia e controle de acesso. Também permitiria várias escritas ao mesmo tempo, usando bloqueio por linha (`SELECT ... FOR UPDATE`).
-- **Log das operações no Amazon CloudWatch Logs:** cada entrada, saída, reserva, bloqueio, liberação e cadastro de kit gravaria um registro com usuário, data e resultado. Para saber quem mexeu nos recursos da própria AWS, usaria o **AWS CloudTrail**.
-- **Kafka na API:** depois de cada operação confirmada, a API publicaria um evento (por exemplo, `reserva-criada`, `reserva-liberada` ou `kit-cadastrado`) em um tópico. Outros serviços leriam esses eventos, por exemplo para montar o histórico de movimentações ou enviar notificações, sem deixar a API mais lenta nem acoplada a eles.
-- **Autenticação e autorização** completas, com perfis (quem pode bloquear, quem pode dar saída).
-- **Containerização e deploy na AWS com Docker, Amazon ECR e ECS/Fargate:** criaria um Dockerfile para empacotar a aplicação ASP.NET Core e suas dependências, garantindo um ambiente padronizado entre desenvolvimento, testes e produção. Utilizaria Docker Compose para facilitar a execução local e o Amazon ECR para armazenar e versionar as imagens Docker. Em produção, publicaria a aplicação no Amazon ECS com Fargate, permitindo executar e gerenciar os containers sem precisar administrar servidores.
-- **Escalabilidade e processamento assíncrono na AWS:** utilizaria o Application Load Balancer para distribuir as requisições entre as instâncias da aplicação, evitando sobrecarga em uma única instância. Também utilizaria o Amazon SQS para processar tarefas assíncronas reduzindo o tempo de resposta das operações principais e desacoplando o processamento dessas tarefas da aplicação.
+- **Database on Amazon RDS** (PostgreSQL or SQL Server) instead of SQLite, for stronger governance: automated backups, encryption and access control. It would also allow concurrent writes using row-level locking (`SELECT ... FOR UPDATE`).
+- **Operation logging in Amazon CloudWatch Logs:** every stock in, stock out, reservation, block, release and kit registration would write a record with user, date and result. To track who changed the AWS resources themselves, I would use **AWS CloudTrail**.
+- **Kafka in the API:** after each confirmed operation, the API would publish an event (e.g., `reserva-criada`, `reserva-liberada` or `kit-cadastrado`) to a topic. Other services would consume these events, for example to build the movement history or send notifications, without slowing down the API or coupling it to them.
+- **Full authentication and authorization**, with roles (who can block, who can do stock out).
+- **Containerization and deployment on AWS with Docker, Amazon ECR and ECS/Fargate:** I would create a Dockerfile to package the ASP.NET Core application and its dependencies, ensuring a consistent environment across development, testing and production. I would use Docker Compose to simplify running it locally and Amazon ECR to store and version the Docker images. In production, I would deploy the application on Amazon ECS with Fargate, running and managing the containers without having to manage servers.
+- **Scalability and asynchronous processing on AWS:** I would use an Application Load Balancer to distribute requests across application instances, avoiding overload on any single one. I would also use Amazon SQS to process asynchronous tasks, reducing the response time of the main operations and decoupling that processing from the application.
 
-## Uso de IA
+## Use of AI
 
-Este projeto parte de outro projeto meu, o [Resume Management System](https://github.com/leticiamarinreis/resume-management-system) (ASP.NET Core MVC, Razor, ADO.NET e padrão DAO, com SQL Server). Reaproveitei a organização em camadas (Controllers, DAO, Models, Views).
-### Principais casos de uso
+This project builds on another project of mine, the [Resume Management System](https://github.com/leticiamarinreis/resume-management-system) (ASP.NET Core MVC, Razor, ADO.NET and the DAO pattern, with SQL Server). I reused its layered organization (Controllers, DAO, Models, Views).
 
-**Caso 1: adaptar a base de SQL Server para SQLite**
-- **Prompt:** "faça uma versão em SQLite", para rodar no meu Mac sem instalar nada.
-- **Resultado:** o acesso a dados foi portado e a IA explicou a diferença de trava entre os bancos: `BEGIN IMMEDIATE` no SQLite no lugar do `UPDLOCK` do SQL Server. Isso é o que garante que duas escritas simultâneas não passem do disponível.
+### Main use cases
 
-**Caso 2: entender o escopo e definir as entidades**
-- **Pedido:** ajuda para destrinchar o enunciado (total, disponível, reservada e bloqueada) e definir quais entidades o sistema precisava.
-- **Resultado:** quatro entidades: `Estoque` (total, reservada e bloqueada, com o disponível calculado), `Kit` (identificado pelo funcional do colaborador), `Retencao` (reserva ou bloqueio, com identificação própria) e `Usuario` (login).
+**Case 1: adapting the codebase from SQL Server to SQLite**
+- **Prompt:** "faça uma versão em SQLite" (*"make a SQLite version"*), so it would run on my Mac with nothing to install.
+- **Result:** the data access was ported, and the AI explained the locking difference between the databases: `BEGIN IMMEDIATE` in SQLite instead of SQL Server's `UPDLOCK`. This is what guarantees that two simultaneous writes cannot exceed the available quantity.
 
-**Caso 3: testes que provam as regras**
-- **Pedido:** uma bateria de testes de regra (Model) e de integração com SQLite real, incluindo concorrência e "falha no meio desfaz tudo".
-- **Resultado:** testes com 20 e 30 threads disputando o estoque e um teste com *trigger* que força falha no `INSERT`. Para validar, quebrei cada regra de propósito e confirmei que os testes falhavam.
+**Case 2: understanding the scope and defining the entities**
+- **Request:** help breaking down the specification (total, available, reserved and blocked) and defining which entities the system needed.
+- **Result:** four entities: `Estoque` (total, reserved and blocked, with available calculated), `Kit` (identified by the employee ID), `Retencao` (reservation or block, with its own identifier) and `Usuario` (login).
 
-**Caso 4: desenvolver o README**
-- **Prompt:** "quero fazer um read me formatado copia e cola que contemple essas etapas" (as etapas pedidas pelo case), e depois "deixe o read me mais resumido".
-- **Resultado:** a IA me ajudou a organizar e redigir o README nas etapas do case (tecnologias, estrutura, execução, testes, documentação e visão de engenharia), com tabelas de funcionalidades e campos, e a deixá-lo mais objetivo.
-- **Decisão minha:** o conteúdo descreve o que o projeto faz; eu revisei o texto para que regras, premissas e limitações correspondam ao que foi implementado.
+**Case 3: tests that prove the rules**
+- **Request:** a suite of rule tests (Model) and integration tests with real SQLite, including concurrency and "a failure midway rolls everything back".
+- **Result:** tests with 20 and 30 threads competing for inventory, and a test with a *trigger* that forces the `INSERT` to fail. To validate them, I deliberately broke each rule and confirmed the tests failed.
 
-## Visão de engenharia: 5 aspectos mais importantes
+**Case 4: writing the README**
+- **Prompt:** "quero fazer um read me formatado copia e cola que contemple essas etapas" (*"I want a formatted, copy-and-paste README covering these steps"*), referring to the steps required by the case, and then "deixe o read me mais resumido" (*"make the README more concise"*).
+- **Result:** the AI helped me organize and write the README following the case's steps (technologies, structure, how to run, tests, documentation and engineering perspective), with feature and field tables, and make it more concise.
+- **My decision:** the content describes what the project does; I reviewed the text so that the rules, assumptions and limitations match what was implemented.
 
-1. **Consistência do estoque:** é o coração do problema; disponível calculado, validação antes de alterar, transação e `CHECK` se protegem entre si.
-2. **Concorrência:** duas reservas simultâneas não podem usar a mesma unidade; `BEGIN IMMEDIATE` hoje, bloqueio por linha ou versão otimista em produção.
-3. **Testes que provam as regras:** cada regra do enunciado tem um teste que falha se ela for quebrada, incluindo *rollback* e concorrência com SQLite real.
-4. **Simplicidade e legibilidade:** poucas classes e regra em um lugar só, para quem lê entender rápido e evoluir.
-5. **Princípio da Responsabilidade Única (SRP):** cada classe ou módulo deve ter uma única razão para mudar, garantindo clareza, testabilidade e evolução segura das regras.
+## Engineering Perspective: 5 Most Important Aspects
 
-## Produto único e evolução para múltiplos produtos
+1. **Inventory consistency:** the heart of the problem; calculated availability, validation before changes, transactions and `CHECK` constraints back each other up.
+2. **Concurrency:** two simultaneous reservations must never use the same unit; `BEGIN IMMEDIATE` today, row-level locking or optimistic versioning in production.
+3. **Tests that prove the rules:** every rule in the specification has a test that fails if it is broken, including *rollback* and concurrency with real SQLite.
+4. **Simplicity and readability:** few classes and each rule in one place, so readers understand it quickly and can evolve it.
+5. **Single Responsibility Principle (SRP):** each class or module should have only one reason to change, ensuring clarity, testability and safe evolution of the rules.
 
-O enunciado fala em controle de estoque "para cada produto", mas nesta solução modelei apenas um produto, o kit de onboarding, com um estoque único e compartilhado. Optei por isso para concentrar o tempo nas regras de consistência e de concorrência, que são o núcleo do problema. Não implementei o suporte a outros produtos ou a variações de kit. Para implementá-lo, eu criaria uma tabela `Produtos` e passaria a ter uma linha de estoque por produto, adicionando `ProdutoId` às reservas, aos bloqueios e aos kits registrados. Os métodos do DAO passariam a receber o `produtoId` e continuariam dentro de uma transação, carregando apenas o estoque daquele produto. A classe `Estoque` não mudaria, porque já concentra as regras de um único item e bastaria uma instância por produto. Os IDs `RES-` e `BLQ-` continuariam como sequências globais, para que a consulta e a liberação seguissem funcionando sem informar o produto. Os dados existentes seriam migrados para um produto padrão "Kit de Onboarding". Os testes de regra seriam reaproveitados.
+## Single Product and Evolution to Multiple Products
 
-## Controle de Estoque: Tutorial Ilustrado
-
-- **Tela de Login** 
-<img src="Captura de tela 2026-11-09 202911.png" alt="Tela inicial" width="700">
-
-- **Tela Home** 
-<img src="Captura de tela 2026-11-09 203027.png" alt="Tela inicial" width="700">
+The specification mentions inventory control "for each product", but in this solution I modeled only one product, the onboarding kit, with a single shared inventory. I chose this to focus my time on the consistency and concurrency rules, which are the core of the problem. I did not implement support for other products or kit variations. To implement it, I would create a `Produtos` (Products) table and have one inventory row per product, adding `ProdutoId` to reservations, blocks and registered kits. The DAO methods would take a `produtoId` and would still run inside a transaction, loading only that product's inventory. The `Estoque` class would not change, since it already holds the rules for a single item; one instance per product would be enough. The `RES-` and `BLQ-` IDs would remain global sequences, so lookups and releases would keep working without specifying the product. Existing data would be migrated to a default "Onboarding Kit" product. The rule tests would be reused.

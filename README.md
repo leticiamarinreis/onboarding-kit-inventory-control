@@ -246,3 +246,11 @@ This project builds on another project of mine, the [Resume Management System](h
 ## Single Product and Evolution to Multiple Products
 
 The specification mentions inventory control "for each product", but in this solution I modeled only one product, the onboarding kit, with a single shared inventory. I chose this to focus my time on the consistency and concurrency rules, which are the core of the problem. I did not implement support for other products or kit variations. To implement it, I would create a `Produtos` (Products) table and have one inventory row per product, adding `ProdutoId` to reservations, blocks and registered kits. The DAO methods would take a `produtoId` and would still run inside a transaction, loading only that product's inventory. The `Estoque` class would not change, since it already holds the rules for a single item; one instance per product would be enough. The `RES-` and `BLQ-` IDs would remain global sequences, so lookups and releases would keep working without specifying the product. Existing data would be migrated to a default "Onboarding Kit" product. The rule tests would be reused.
+
+## Inventory Control: Illustrated Tutorial
+
+- **Login Screen**
+<img src="Captura de tela 2026-11-09 202911.png" alt="Login screen" width="700">
+
+- **Home Screen**
+<img src="Captura de tela 2026-11-09 203027.png" alt="Home screen" width="700">
